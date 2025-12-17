@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f1f5f9">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>競輪 学習予想PWA KAI (Ultimate Pro)</title>
+<style>
+/* KAI-X Ultimate Design System */
+:root{
+  --bg:#f8fafc; --card:#ffffff; --text:#1e293b; --muted:#64748b;
+  --prim:#2563eb; --prim-dark:#1d4ed8; --acc:#f59e0b;
+  --err:#ef4444; --good:#22c55e; --line:#e2e8f0;
+  --fire:#dc2626;
+}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font-size:14px;padding-bottom:80px;-webkit-font-smoothing:antialiased}
+.container{max-width:640px;margin:0 auto;padding:12px}
+
+/* Headers & Badges */
+h1{font-size:1.1rem;margin:0 0 16px;color:#0f172a;font-weight:800;letter-spacing:-0.02em;display:flex;align-items:center}
+.badge{background:var(--prim);color:#fff;padding:2px 8px;border-radius:99px;font-size:0.7rem;margin-left:8px;font-weight:700;letter-spacing:0.05em;box-shadow:0 2px 4px rgba(37,99,235,0.2)}
+
+/* Cards */
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,0.06);border:1px solid var(--line)}
+.card h2{font-size:0.9rem;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;color:#334155;font-weight:700}
+
+/* Inputs */
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;resize:vertical;background:#f8fafc;transition:0.2s;line-height:1.5}
+textarea:focus{outline:none;border-color:var(--prim);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,0.1)}
+textarea::placeholder{color:#cbd5e1}
+
+/* Buttons */
+button{border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;justify-content:center}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--prim);color:#fff;box-shadow:0 2px 4px rgba(37,99,235,0.2)}
+button.primary:hover{background:var(--prim-dark)}
+button.danger{background:#fee2e2;color:#ef4444}
+button.acc{background:var(--acc);color:#fff}
+button.small{padding:4px 10px;font-size:11px;height:24px}
+button:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+/* Layout Utilities */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mt{margin-top:12px}
+.mono{font-family:'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; letter-spacing:-0.03em}
+
+/* Status & Tags */
+.status{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#e2e8f0;color:#64748b}
+.status.ok{background:#dcfce7;color:#166534}
+.status.warn{background:#fee2e2;color:#991b1b}
+.status.fire{background:#fee2e2;color:var(--fire);border:1px solid #fecaca}
+.tag{display:inline-block;padding:2px 5px;border-radius:4px;font-size:10px;background:#f1f5f9;border:1px solid var(--line);color:#64748b}
+
+/* Table */
+.table-wrap{overflow-x:auto;margin-top:12px;border-radius:8px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+th{background:#f8fafc;text-align:center;color:#475569;font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line);font-size:11px}
+td{text-align:center;padding:8px 6px;border-bottom:1px solid var(--line);color:#334155}
+td:nth-child(2){text-align:left;font-weight:500}
+.win-row{background:#fffbeb}
+
+/* Key-Value Display for Preview */
+.info-grid { display: grid; grid-template-columns: 80px 1fr; gap: 8px; font-size: 12px; line-height: 1.5; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 6px; border:1px solid var(--line); }
+.info-label { color: var(--muted); font-weight: 500; }
+.info-val { color: #334155; font-weight: 600; word-break: break-all; }
+.info-val.odds { font-size: 11px; color: #475569; }
+
+/* Controls */
+.box{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:12px}
+.chk-label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#475569;cursor:pointer}
+input[type="checkbox"]{accent-color:var(--prim);width:16px;height:16px;margin:0}
+input[type="number"]{width:50px;border:1px solid var(--line);border-radius:4px;padding:4px;text-align:center;font-weight:600}
+input[type="file"]{font-size:11px}
+
+/* Analysis Specific */
+.prediction-table td { vertical-align: middle; }
+.ev-val { font-weight:700; font-family:monospace; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>競輪AI KAI-X <span class="badge">PRO VERSION</span></h1>
+
+  <div class="card">
+    <h2>① netkeirin / AI指数 <button id="parse1" class="small">解析実行</button></h2>
+    <textarea id="sec1" placeholder="ここに①(netkeirin または AI指数)をペースト"></textarea>
+    <div class="row mt" style="justify-content:space-between">
+      <button id="clear1" class="small">クリア</button>
+      <div style="font-size:10px;color:var(--muted)">勝率・得点・着順・SHB抽出</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 楽天Ｋドリームス <button id="parse2" class="small">解析実行</button></h2>
+    <textarea id="sec2" placeholder="ここに②(楽天Kドリ)をペースト"></textarea>
+    <div class="row mt" style="justify-content:space-between">
+      <button id="clear2" class="small">クリア</button>
+      <div style="font-size:10px;color:var(--muted)">並び・オッズ・日付補完</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ データ統合 & 解析</h2>
+    <div class="row" style="margin-bottom:8px">
+      <div id="status" class="status">データ待ち</div>
+      <div id="errMsg" style="color:var(--err);font-size:11px;display:none;font-weight:bold;margin-left:8px;"></div>
+    </div>
+
+    <div id="previewArea" style="display:none;">
+      <div class="info-grid">
+        <div class="info-label">場所/日付</div><div class="info-val" id="dispDateVenue">—</div>
+        <div class="info-label">バンク</div><div class="info-val" id="dispBank">—</div>
+        <div class="info-label">戦型</div><div class="info-val" id="dispType">—</div>
+        <div class="info-label">並び</div><div class="info-val mono" id="dispLine" style="color:var(--prim)">—</div>
+        <div class="info-label">着順</div><div class="info-val mono" id="dispResult">—</div>
+        <div class="info-label">オッズ例</div><div class="info-val odds" id="dispOdds">—</div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="pTable">
+          <thead><tr><th>車</th><th>選手</th><th>指数</th><th>勝率</th><th>S</th><th>H</th><th>B</th><th>T</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="box">
+        <h2 style="font-size:12px;margin:0 0 8px;color:#475569">学習データ管理 <span style="float:right">件数: <span id="learnCount">0</span></span></h2>
+        
+        <div id="lastSaveInfo" style="display:none; font-size:11px; background:#fff; border:1px solid #e2e8f0; padding:6px; border-radius:4px; margin-bottom:8px; color:#64748b;">
+            <div><b style="color:#334155">保存日時:</b> <span id="lsTime">-</span></div>
+            <div><b style="color:#334155">場所/日付:</b> <span id="lsVenue">-</span></div>
+        </div>
+
+        <div class="row">
+          <button id="btnSave" class="primary small" disabled>学習保存</button>
+          <select id="selDel" style="font-size:11px;max-width:100px;padding:2px"></select>
+          <button id="btnDelOne" class="danger small">削除</button>
+          <button id="btnExport" class="small">Export</button>
+        </div>
+        <div class="mt">
+           <input type="file" id="fileImp" accept=".json">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="border-color:var(--prim);box-shadow:0 0 0 1px rgba(37,99,235,0.1)">
+    <h2 style="color:var(--prim-dark)">④ 最終予想出力</h2>
+    <div class="row" style="margin-bottom:12px; justify-content:space-between; background:#f1f5f9; padding:8px; border-radius:6px">
+      <div class="row">
+        <label class="chk-label">点数 <input type="number" id="numPicks" value="30"></label>
+      </div>
+      <div class="row">
+        <label class="chk-label"><input type="checkbox" id="ckDev" checked> 展開補正</label>
+        <label class="chk-label"><input type="checkbox" id="ckBank" checked> バンク特性</label>
+        <label class="chk-label"><input type="checkbox" id="ckEst" checked> 推定オッズ</label>
+      </div>
+    </div>
+    
+    <div class="row" style="gap:10px">
+      <button id="btnKelly" class="primary" style="flex:1; padding:12px" disabled>
+        <div style="font-size:13px">回収率重視 (Pro)</div>
+        <div style="font-size:10px;opacity:0.8">期待値 > 1.0 を狙い撃つ</div>
+      </button>
+      <button id="btnHit" class="acc" style="flex:1; padding:12px" disabled>
+        <div style="font-size:13px">的中率重視</div>
+        <div style="font-size:10px;opacity:0.8">堅実なライン決着狙い</div>
+      </button>
+    </div>
+    
+    <div id="predOut" class="table-wrap mt"></div>
+  </div>
+
+</div>
+
+<script>
+/* --- PWA Service Worker --- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW Fail:', e));
+  });
+}
+
+/* --- CONSTANTS & CONFIG --- */
+const VENUES = "函館|青森|いわき平|弥彦|前橋|取手|宇都宮|大宮|西武園|京王閣|立川|松戸|千葉|川崎|平塚|小田原|伊東|静岡|名古屋|岐阜|大垣|豊橋|富山|松阪|四日市|福井|奈良|向日町|和歌山|岸和田|玉野|広島|防府|高松|小松島|高知|松山|小倉|久留米|武雄|佐世保|別府|熊本".split('|');
+
+// [みなし直線(m), 周長(m)]
+const BANK_DATA = {
+  '函館':[51.3,400], '青森':[58.9,400], 'いわき平':[62.7,400], '弥彦':[63.1,400], '前橋':[46.7,335], '取手':[54.8,400], '宇都宮':[63.3,500],
+  '大宮':[66.7,500], '西武園':[47.6,400], '京王閣':[51.5,400], '立川':[58.0,400], '松戸':[38.2,333], '千葉':[0,250], '川崎':[58.0,400],
+  '平塚':[54.2,400], '小田原':[36.1,333], '伊東':[46.6,333], '静岡':[56.4,400], '名古屋':[58.8,400], '岐阜':[59.3,400], '大垣':[56.0,400],
+  '豊橋':[60.3,400], '富山':[43.0,333], '松阪':[61.9,400], '四日市':[62.4,400], '福井':[52.8,400], '奈良':[38.0,333], '向日町':[47.3,400],
+  '和歌山':[59.9,400], '岸和田':[56.7,400], '玉野':[47.9,400], '広島':[57.9,400], '防府':[42.5,333], '高松':[54.4,400], '小松島':[55.5,400],
+  '高知':[52.0,500], '松山':[58.6,400], '小倉':[56.9,400], '久留米':[50.7,400], '武雄':[64.4,400], '佐世保':[40.2,400], '別府':[59.9,400], '熊本':[69.5,500]
+};
+
+let data1 = null; 
+let data2 = null; 
+let unified = null;
+
+/* --- UTILS --- */
+function normDate(txt) {
+  // 2025/12/15 format
+  let m = txt.match(/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+  if(m) return {y:m[1], m:m[2].padStart(2,'0'), d:m[3].padStart(2,'0'), str:`${m[1]}/${m[2].padStart(2,'0')}/${m[3].padStart(2,'0')}`};
+  // 12/15 format (no year)
+  m = txt.match(/(\d{1,2})[\/\-月](\d{1,2})日?/);
+  if(m) return {y:null, m:m[1].padStart(2,'0'), d:m[2].padStart(2,'0'), str:`????/${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}`};
+  return null;
+}
+
+function getVenue(txt) {
+  for(let v of VENUES) if(txt.includes(v)) return v;
+  return null;
+}
+
+/* --- PARSERS --- */
+function parse1(txt) {
+  const d = normDate(txt);
+  const venue = getVenue(txt);
+  const rM = txt.match(/(\d{1,2})R/);
+  const race = rM ? rM[1] : null;
+  
+  let rows = [];
+  let lines = txt.split('\n');
+  let type = 'B'; // Default to AI Index simple
+
+  // (A) netkeirin Detailed Format: Car Name Index Win% S H B
+  // Regex: 4 渡邉正人 129 14.8% 23.0% 0.6% 0.5%
+  const regexA = /^\s*(\d)\s+([^\s]+).+?(\d+)\s+(\d+\.\d+)%\s+(\d+\.\d+)%\s+(\d+\.\d+)%\s+(\d+\.\d+)%/;
+  
+  // (B) Simple AI Index Format: Rank Index Car Name
+  // Regex: 1 129 4 渡邉正人
+  const regexB = /^\s*(\d+)\s+(\d+)\s+(\d)\s+([^\s]+)/;
+
+  // Score extraction (netkeirin): 4 渡邉正人 ... 66.79
+  // Note: Looking for lines with racing score
+  const scoreMap = {};
+  const scoreRe = /^\s*(\d)\s+([^\s]+).+?(\d{2,3}\.\d{2})/;
+  
+  lines.forEach(l => {
+    // Try Extract Score first
+    let sm = l.match(scoreRe);
+    if(sm) {
+        scoreMap[+sm[1]] = +sm[3];
+    }
+
+    let m = l.match(regexA);
+    if(m) {
+      type = 'A';
+      rows.push({
+        car: +m[1], name: m[2], 
+        index: +m[3],
+        win: +m[4]/100, S: +m[5]/100, H: +m[6]/100, B: +m[7]/100,
+        score: 0 // fill later
+      });
+    } else {
+      m = l.match(regexB);
+      if(m) {
+        rows.push({
+          car: +m[3], name: m[4],
+          index: +m[2],
+          win:0, S:0, H:0, B:0, score:0
+        });
+      }
+    }
+  });
+
+  // Apply Scores if found
+  rows.forEach(r => {
+    if(scoreMap[r.car]) r.score = scoreMap[r.car];
+  });
+
+  // Result Parsing (着順)
+  // Look for: "1 6 菱沼元" under "レース結果"
+  let result = [];
+  let resMode = false;
+  lines.forEach(l => {
+    if(l.includes('レース結果')) resMode = true;
+    if(resMode) {
+      // 1 6 菱沼元
+      let m = l.match(/^\s*(\d{1,2})\s+(\d)\s+/);
+      if(m) {
+        let rank = +m[1];
+        let car = +m[2];
+        if(rank <= 9) result[rank-1] = car;
+      }
+    }
+  });
+  result = result.filter(x => x);
+
+  return { venue, date: d, race, rows, result, type };
+}
+
+function parse2(txt) {
+  const d = normDate(txt);
+  const venue = getVenue(txt);
+  const rM = txt.match(/(\d{1,2})R/);
+  const race = rM ? rM[1] : null;
+
+  let lines = [];
+  // K-Dreams Line: "← 1 4 2 7 3 5 6"
+  let lineM = txt.match(/[←<=]\s*([^\n]+)/);
+  if(lineM) {
+    let raw = lineM[1].trim();
+    // Replace wide spaces with delimiters, handle existing delimiters
+    // Try to split by big spaces first
+    let parts = raw.split(/\s{2,}/);
+    if(parts.length < 2) parts = raw.split(/\s+/); // Fallback
+    
+    // Formatting: 1 4 2 7 -> 1-4 / 2-7 etc requires human logic or assumption
+    // K-Dreams usually has spaces between lines.
+    // If raw is "1 4  2 7  3 5  6", split by double space
+    // If simple space, treat as one line (unlikely for K-Dreams copy)
+    // Attempting to reconstruct provided format "1-4 / 2-7"
+    // Since K-Dreams copy often loses formatting, we treat space groups as lines
+    lines = raw.split(/\s{2,}/).map(g => g.replace(/\s+/g, '-'));
+    if(lines.length === 1 && raw.includes('/')) {
+        lines = raw.split('/').map(x => x.trim().replace(/\s+/g, '-'));
+    }
+  }
+
+  // Odds: Look for "1 4-1-3 12.1"
+  let odds = [];
+  // Regex to catch ranking list format
+  let re = /(\d+)\s+(\d-\d-\d)\s+([\d\.]+)/g;
+  let m;
+  while((m = re.exec(txt)) !== null) {
+    odds.push({ rank: +m[1], c: m[2], o: +m[3] });
+  }
+  
+  // Fallback if regex missed (sometimes no rank number)
+  if(odds.length === 0) {
+      let re2 = /(\d-\d-\d)\s+([\d\.]+)/g;
+      while((m = re2.exec(txt)) !== null) {
+          odds.push({ rank: 0, c: m[1], o: +m[2] });
+      }
+  }
+
+  // Score extraction fallback (Rakuten)
+  // 1 1 中込 健太 ... 75.66
+  const scoreMap = {};
+  const scoreRe = /^\s*\d\s+(\d)\s+.+?(\d{2,3}\.\d{2})/;
+  txt.split('\n').forEach(l => {
+      let sm = l.match(scoreRe);
+      if(sm) scoreMap[+sm[1]] = +sm[2];
+  });
+
+  return { venue, date: d, race, lines, odds, scoreMap };
+}
+
+function inferStats(rows) {
+  // If Type B (no Win%), infer from Index
+  // Also add missing Scores if possible
+  rows.forEach(r => {
+    if(r.win === 0 && r.index > 0) {
+      // Simple inference for fallback
+      let p = r.index / 500; 
+      r.win = parseFloat(p.toFixed(3));
+      r.S = r.index > 100 ? 0.2 : 0.05; 
+      r.H = r.index > 100 ? 0.1 : 0.02;
+      r.B = r.index > 100 ? 0.1 : 0.02;
+    }
+  });
+  return rows;
+}
+
+/* --- MAIN LOGIC --- */
+function doUnify() {
+  const s = document.getElementById('status');
+  const e = document.getElementById('errMsg');
+  const p = document.getElementById('previewArea');
+  const bSave = document.getElementById('btnSave');
+  const bKelly = document.getElementById('btnKelly');
+  const bHit = document.getElementById('btnHit');
+  
+  if(!data1 || !data2) {
+    s.textContent = 'データ待機中...'; s.className='status';
+    p.style.display='none';
+    return;
+  }
+
+  // Data Normalization (Date)
+  let date1 = data1.date;
+  let date2 = data2.date;
+  
+  // If Date1 lacks year but Date2 has it, fill it
+  if(date1 && !date1.y && date2 && date2.y) {
+      date1.y = date2.y;
+      date1.str = `${date1.y}/${date1.m}/${date1.d}`;
+  }
+
+  // Logic Check
+  const vMatch = data1.venue === data2.venue;
+  const rMatch = parseInt(data1.race) === parseInt(data2.race);
+  
+  // Strict Date Match (if both have full dates)
+  let dMatch = true;
+  if(date1 && date1.y && date2 && date2.y) {
+      dMatch = (date1.str === date2.str);
+  } else if (date1 && date2) {
+      // Partial match (Month/Day)
+      dMatch = (date1.m === date2.m && date1.d === date2.d);
+  }
+
+  if(!vMatch || !rMatch || !dMatch) {
+    s.textContent = '不一致'; s.className='status warn';
+    // ERROR FORMAT: #照合エラー(日付+開催地+レース番号) ① -/-/-②-/-/-
+    let d1s = date1 ? date1.str : '不明';
+    let d2s = date2 ? date2.str : '不明';
+    let v1 = data1.venue || '?'; let r1 = data1.race || '?';
+    let v2 = data2.venue || '?'; let r2 = data2.race || '?';
+    
+    e.textContent = `#照合エラー(日付+開催地+R) ① ${d1s} ${v1} ${r1}R ↔ ② ${d2s} ${v2} ${r2}R`;
+    e.style.display='block';
+    p.style.display='none';
+    bSave.disabled=true; bKelly.disabled=true; bHit.disabled=true;
+    return;
+  }
+
+  e.style.display='none';
+  s.textContent = '統合完了'; s.className='status ok';
+  p.style.display='block';
+
+  let finalRows = data1.rows;
+  if(data1.type === 'B') finalRows = inferStats(finalRows);
+  
+  // Merge Scores from Data2 if missing in Data1
+  finalRows.forEach(r => {
+      if((!r.score || r.score === 0) && data2.scoreMap[r.car]) {
+          r.score = data2.scoreMap[r.car];
+      }
+  });
+
+  unified = {
+    date: date1 ? date1.str : (date2 ? date2.str : '????/??/??'),
+    venue: data1.venue,
+    race: data1.race,
+    rows: finalRows,
+    lines: data2.lines,
+    odds: data2.odds,
+    result: data1.result
+  };
+
+  // --- PREVIEW RENDERING ---
+  
+  // 1. Venue/Date
+  document.getElementById('dispDateVenue').textContent = `${unified.date} ${unified.venue} ${unified.race}R`;
+
+  // 2. Bank Info
+  let bank = BANK_DATA[unified.venue];
+  let bankText = bank ? `${bank[1]}バンク (${bank[0]}m)` : '不明';
+  document.getElementById('dispBank').textContent = bankText;
+
+  // 3. Senkei (War Type) - Simple inference based on B (Back count) > 0
+  let senkouCount = finalRows.filter(r => r.B > 0.1 || (r.index > 100 && r.S > 0.1)).length; // Loose logic
+  document.getElementById('dispType').textContent = `先行${senkouCount}車`;
+
+  // 4. Line
+  document.getElementById('dispLine').textContent = unified.lines.join(' / ') || '—';
+
+  // 5. Result
+  document.getElementById('dispResult').textContent = unified.result.join('-') || '—';
+
+  // 6. Odds Example (Top 5)
+  // Format: 1. 4-1-3 : 12.1  2. ...
+  let oddsTxt = unified.odds.slice(0, 5).map((o, i) => `${i+1}. ${o.c} : ${o.o}`).join('　');
+  document.getElementById('dispOdds').textContent = oddsTxt || '情報なし';
+
+  // 7. Table (Added 'T' column)
+  const tb = document.querySelector('#pTable tbody');
+  tb.innerHTML = '';
+  unified.rows.forEach(r => {
+    let tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.car}</td><td>${r.name}</td><td>${r.index||'-'}</td>
+    <td>${(r.win*100).toFixed(1)}%</td><td>${(r.S*100).toFixed(0)}</td><td>${(r.H*100).toFixed(0)}</td><td>${(r.B*100).toFixed(0)}</td>
+    <td style="font-weight:bold">${r.score ? r.score.toFixed(1) : '-'}</td>`;
+    tb.appendChild(tr);
+  });
+
+  const canSave = unified.result.length >= 2;
+  bSave.disabled = !canSave;
+  bKelly.disabled = false;
+  bHit.disabled = false;
+  
+  if(canSave) s.textContent += ' (学習可)';
+}
+
+/* --- ★★★ PRO PREDICTION LOGIC (UNCHANGED) ★★★ --- */
+function predict(mode) {
+  if(!unified) return;
+  const out = document.getElementById('predOut');
+  out.innerHTML = '<div class="status">展開・ライン分析中...</div>';
+  
+  setTimeout(() => {
+    // 1. 基本データ準備
+    let cars = unified.rows.map(r=>r.car);
+    let combs = [];
+    
+    // 3連単全通り生成
+    const perm = (arr, m = []) => {
+      if (m.length === 3) { combs.push(m); return; }
+      for (let i = 0; i < arr.length; i++) {
+        let curr = arr.slice();
+        let next = curr.splice(i, 1);
+        perm(curr, m.concat(next));
+      }
+    };
+    perm(cars); 
+
+    const useBank = document.getElementById('ckBank').checked;
+    const useDev = document.getElementById('ckDev').checked;
+    const bankInfo = BANK_DATA[unified.venue]; 
+    
+    // バンクバイアス設定 (初期値1.0)
+    let bankBias = { sengo: 1.0, makuri: 1.0, sashi: 1.0 };
+    if(useBank && bankInfo) {
+      const [straight, len] = bankInfo;
+      if (len === 333 || straight < 40) {
+        bankBias.sengo = 1.35; 
+        bankBias.sashi = 0.8;
+      } 
+      else if (len === 500 || straight > 58) {
+        bankBias.sengo = 0.8;
+        bankBias.sashi = 1.25; 
+      }
+    }
+
+    // ライン情報の構造化
+    let carLineInfo = {};
+    unified.lines.forEach((lineStr, grpIdx) => {
+      let members = lineStr.split('-').map(Number);
+      members.forEach((c, idx) => {
+        carLineInfo[c] = { group: grpIdx, pos: idx, total: members.length };
+      });
+    });
+
+    // 2. 全組み合わせスコアリング
+    let totalScore = 0;
+    
+    let scoredCombs = combs.map(c => {
+      let [c1, c2, c3] = c;
+      let r1 = unified.rows.find(x=>x.car===c1);
+      let r2 = unified.rows.find(x=>x.car===c2);
+      let r3 = unified.rows.find(x=>x.car===c3);
+      
+      let l1 = carLineInfo[c1] || {group:-1, pos:-1};
+      let l2 = carLineInfo[c2] || {group:-1, pos:-1};
+      let l3 = carLineInfo[c3] || {group:-1, pos:-1};
+
+      let p1 = Math.max(r1.win, 0.01);
+      let p2 = Math.max(r2.win, 0.01);
+      let p3 = Math.max(r3.win, 0.01);
+      let rawPower = p1 * (p2 * 0.8) * (p3 * 0.6);
+
+      let tenkaiBonus = 1.0;
+      
+      if(useDev) {
+        if (l1.group !== -1 && l1.group === l2.group) {
+          if (l1.pos < l2.pos) {
+             tenkaiBonus *= 1.8;
+             if(bankBias.sengo > 1.0) tenkaiBonus *= 1.2;
+          }
+          else if (l1.pos > l2.pos) {
+             if (bankBias.sashi > 1.0 || r1.win > (r2.win + 0.1)) {
+               tenkaiBonus *= 1.6;
+             } else {
+               tenkaiBonus *= 0.7;
+             }
+          }
+          if (l2.group === l3.group) {
+             tenkaiBonus *= 1.3;
+          }
+        } 
+        else {
+          tenkaiBonus *= 0.5;
+          if (r1.B > 0.3) tenkaiBonus *= 1.2;
+        }
+      }
+
+      let styleBonus = 1.0;
+      if (useBank) {
+        if (r1.B > 0.4) {
+          styleBonus *= bankBias.sengo;
+        } 
+        else {
+          styleBonus *= bankBias.sashi;
+        }
+      }
+
+      let score = rawPower * tenkaiBonus * styleBonus;
+      totalScore += score;
+
+      return { comb: c.join('-'), rawScore: score, prob: 0 };
+    });
+
+    // 3. 確率正規化
+    scoredCombs.forEach(item => {
+      item.prob = item.rawScore / totalScore; 
+    });
+
+    // 4. ソート & フィルタリング
+    const oddMap = {}; 
+    unified.odds.forEach(o => oddMap[o.c] = o.o);
+    const useEst = document.getElementById('ckEst').checked; 
+
+    let results = [];
+    let mapped = scoredCombs.map(item => {
+      let o = oddMap[item.comb];
+      if (!o && useEst) {
+         if(item.prob > 0) o = (1 / item.prob) * 0.75;
+         else o = 0;
+         if(o > 500) o = 500; 
+         if(o < 1.0) o = 1.0;
+      }
+      let ev = item.prob * (o || 0);
+      return { ...item, oddsRef: o, ev: ev, realOdds: !!oddMap[item.comb] };
+    });
+
+    if (mode === 'hit') {
+      results = mapped.sort((a,b) => b.prob - a.prob);
+    } 
+    else {
+      results = mapped.filter(x => x.prob > 0.005).sort((a,b) => b.ev - a.ev);
+    }
+
+    // 5. 出力
+    let limit = +document.getElementById('numPicks').value;
+    let html = `<table class="prediction-table"><thead>
+      <tr><th>#</th><th>買い目</th>
+      <th>${mode==='kelly' ? '期待値(EV)' : '支持率'}</th>
+      <th>オッズ</th><th>判定</th>
+      </tr></thead><tbody>`;
+    
+    results.slice(0, limit).forEach((s, i) => {
+      let o = s.oddsRef;
+      let dispO = o ? o.toFixed(1) : '—';
+      if(!s.realOdds && useEst) dispO += ' <span class="tag">推</span>';
+      
+      let mainVal = '';
+      if(mode === 'hit') {
+        mainVal = (s.prob * 100).toFixed(1) + '%';
+      } else {
+        let evVal = s.ev ? s.ev.toFixed(2) : '0.00';
+        let style = s.ev >= 1.5 ? 'color:var(--fire)' : (s.ev >= 1.0 ? 'color:var(--prim)' : 'color:var(--muted)');
+        mainVal = `<span class="ev-val" style="${style}">${evVal}</span>`;
+      }
+
+      let judge = '';
+      if(mode === 'kelly') {
+         if(s.ev >= 1.5) judge = '<span class="status fire">激熱</span>';
+         else if(s.ev >= 1.0) judge = '<span class="status ok">投資</span>';
+         else judge = '<span style="color:#cbd5e1;font-size:10px">見</span>';
+      } else {
+         if(s.prob > 0.15) judge = '<span class="status ok">本命</span>';
+         else if(s.prob > 0.05) judge = '<span class="status">対抗</span>';
+         else judge = '<span style="color:#cbd5e1;font-size:10px">穴</span>';
+      }
+
+      let rowClass = (unified.result.join('-') === s.comb) ? 'win-row' : '';
+      
+      html += `<tr class="${rowClass}">
+        <td>${i+1}</td>
+        <td class="mono" style="font-size:1.15em;font-weight:700">${s.comb}</td>
+        <td>${mainVal}</td>
+        <td>${dispO}</td>
+        <td>${judge}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    
+    if(mode==='kelly'){
+      html += `<div style="font-size:10px;color:var(--muted);margin-top:8px;text-align:right">※EV1.0以上が狙い目です</div>`;
+    }
+    
+    out.innerHTML = html;
+
+  }, 100); 
+}
+
+
+/* --- DB & EVENTS --- */
+const DB_NAME = 'KeirinKaiX_DB';
+const STORE = 'learn';
+let db;
+
+async function initDB() {
+  return new Promise((res, rej) => {
+    let req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => { e.target.result.createObjectStore(STORE, {keyPath:'id', autoIncrement:true}); };
+    req.onsuccess = e => { db = e.target.result; updateLearnUI(); res(); };
+  });
+}
+
+async function saveLearn() {
+  if(!unified || !unified.result.length) return;
+  
+  // Create timestamp formatted like 2025/12/16 21:31:29
+  let now = new Date();
+  let tsStr = now.getFullYear() + '/' + 
+             (now.getMonth()+1).toString().padStart(2,'0') + '/' + 
+             now.getDate().toString().padStart(2,'0') + ' ' +
+             now.getHours().toString().padStart(2,'0') + ':' +
+             now.getMinutes().toString().padStart(2,'0') + ':' +
+             now.getSeconds().toString().padStart(2,'0');
+
+  let tx = db.transaction(STORE, 'readwrite');
+  let rec = { ...unified, saveTs: tsStr };
+  tx.objectStore(STORE).add(rec);
+  tx.oncomplete = () => { alert('学習データを保存しました'); updateLearnUI(); };
+}
+
+async function updateLearnUI() {
+  let tx = db.transaction(STORE, 'readonly');
+  let all = await new Promise(r => {
+    let req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => r(req.result);
+  });
+  
+  document.getElementById('learnCount').textContent = all.length;
+  const sel = document.getElementById('selDel');
+  sel.innerHTML = '';
+  
+  // Update Preview of Last Saved
+  const lsInfo = document.getElementById('lastSaveInfo');
+  if(all.length > 0) {
+      let last = all[all.length-1];
+      lsInfo.style.display = 'block';
+      document.getElementById('lsTime').textContent = last.saveTs;
+      document.getElementById('lsVenue').textContent = `${last.date} ${last.venue} ${last.race}R`;
+  } else {
+      lsInfo.style.display = 'none';
+  }
+
+  all.slice(-20).reverse().forEach(r => {
+    let op = document.createElement('option');
+    op.value = r.id;
+    op.text = `${r.date} ${r.venue} ${r.race}R`;
+    sel.add(op);
+  });
+}
+
+// Event Listeners
+document.getElementById('parse1').onclick = () => { data1 = parse1(document.getElementById('sec1').value); doUnify(); };
+document.getElementById('parse2').onclick = () => { data2 = parse2(document.getElementById('sec2').value); doUnify(); };
+document.getElementById('clear1').onclick = () => { document.getElementById('sec1').value=''; data1=null; doUnify(); };
+document.getElementById('clear2').onclick = () => { document.getElementById('sec2').value=''; data2=null; doUnify(); };
+
+['sec1','sec2'].forEach(id => {
+  document.getElementById(id).addEventListener('input', (e) => {
+    if(id==='sec1') data1 = parse1(e.target.value);
+    if(id==='sec2') data2 = parse2(e.target.value);
+    doUnify();
+  });
+});
+
+document.getElementById('btnSave').onclick = saveLearn;
+document.getElementById('btnKelly').onclick = () => predict('kelly');
+document.getElementById('btnHit').onclick = () => predict('hit');
+document.getElementById('btnDelOne').onclick = async () => { 
+  let id=+document.getElementById('selDel').value; 
+  if(id){ let tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).delete(id); tx.oncomplete=updateLearnUI;} 
+};
+document.getElementById('btnExport').onclick = async () => {
+    let tx = db.transaction(STORE, 'readonly');
+    let req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => {
+        let blob = new Blob([JSON.stringify(req.result)], {type: "application/json"});
+        let url = URL.createObjectURL(blob);
+        let a = document.createElement('a'); a.href=url; a.download='kai_learning_data.json'; a.click();
+    };
+};
+
+initDB();
+</script>
+</body>
+</html>
